@@ -29,6 +29,19 @@ describe('프롬프트', () => {
     expect(buildTermsSystemPrompt({ ...config, targetLanguages: ['en', 'ja', 'fr'] })).toBe(prompt)
   })
 
+  it('고유명사와 게임 용어만 뽑게 하고, 일반 UI 낱말과 제목은 빼라고 한다', () => {
+    const prompt = buildTermsSystemPrompt(config)
+    const extract = prompt.slice(prompt.indexOf('Extract only these two kinds:'), prompt.indexOf('Do not extract:'))
+    expect(extract).toContain('- Proper nouns:')
+    expect(extract).toContain('- Game terms:')
+    expect(extract).not.toMatch(/\bUI\b/)
+    const exclude = prompt.slice(prompt.indexOf('Do not extract:'), prompt.indexOf('For each candidate:'))
+    expect(exclude).toContain('- Generic UI words')
+    expect(exclude).toContain('- Titles of quests')
+    // 품사 예시에 ui·noun 이 있으면 그런 낱말을 다시 내기 쉽다
+    expect(prompt).not.toMatch(/- pos:.*\b(ui|noun)\b/)
+  })
+
   it('배치 추출 스키마는 번역을 받지 않는다(보내도 버린다)', () => {
     const parsed = ExtractedTerm.parse({ term: '바벨탑', confidence: 1, translations: [{ language: 'en', text: 'Babel' }] })
     expect(parsed).toEqual({ term: '바벨탑', confidence: 1 })
