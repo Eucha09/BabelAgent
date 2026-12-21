@@ -80,6 +80,7 @@ export type TermTranslateItem = {
 /**
  * 고정 부분. 프로젝트 설정이 같으면 문자 하나까지 같다(프롬프트 캐싱).
  * 대상 언어는 넣지 않는다 — 용어마다 채울 언어가 다르고, 언어를 늘려도 캐시가 남게 가변 부분에 둔다.
+ * 언어별 스타일 규칙은 대상 언어마다 소제목으로 들어간다(그 언어의 규칙이 있을 때만).
  */
 export function buildTermTranslateSystemPrompt(config: ProjectConfig): string {
   const source = languageLabel(config.sourceLanguage)
@@ -106,7 +107,7 @@ export function buildTermTranslateSystemPrompt(config: ProjectConfig): string {
     '',
     section('Tone guide', config.game.toneGuide),
     '',
-    styleRulesSection(config)
+    styleRulesSection(config, config.targetLanguages)
   ].join('\n')
 }
 

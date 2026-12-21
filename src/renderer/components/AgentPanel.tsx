@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { JobLogEntry } from '@shared/schema/jobs'
-import type { StyleRuleChange } from '@shared/schema/project'
-import { useT } from '../i18n'
+import type { ChatRuleProposal } from '@shared/schema/agent'
+import { useI18n, useT } from '../i18n'
+import { ruleLanguageLabel } from '../state/labels'
 import { JobLog } from './JobLog'
 
 /**
@@ -9,9 +10,9 @@ import { JobLog } from './JobLog'
  * saving → saved/failed, 또는 dismissed 로 끝난다.
  */
 export type RuleCard = {
-  change: StyleRuleChange
-  /** 수정·삭제할 규칙의 제안 당시 글 */
-  currentText: string | null
+  change: ChatRuleProposal['change']
+  /** 수정·삭제할 규칙의 제안 당시 글과 적용 언어 */
+  current: ChatRuleProposal['current']
   state: 'pending' | 'saving' | 'saved' | 'dismissed' | 'failed'
   /** 저장한 규칙 id */
   ruleId?: string
@@ -40,17 +41,27 @@ function RuleProposal({
   onSave: () => void
   onDismiss: () => void
 }): React.JSX.Element {
-  const t = useT()
-  const { change } = card
+  const { language, t } = useI18n()
+  const { change, current } = card
+  const scope = (code: string | null): string => ruleLanguageLabel(code, language, t)
+  const before = current ? scope(current.language) : null
+  const after = change.op === 'remove' ? before : scope(change.language)
   return (
     <div className={`rule-card ${card.state}`}>
       <div className="rule-card-head">
         <span>{t.agentPanel.ruleTitle[change.op]}</span>
         {change.op !== 'add' ? <code className="token-key">{change.id}</code> : null}
       </div>
-      {change.op === 'update' && card.currentText !== null ? <p className="rule-card-before">{card.currentText}</p> : null}
+      {after !== null ? (
+        <p className="rule-card-scope">
+          {t.ruleLanguage.label}: {before !== null && before !== after ? `${before} → ` : ''}
+          <strong>{after}</strong>
+        </p>
+      ) : null}
+      {/* 적용 언어만 바꾸는 제안이면 같은 글을 두 번 보여 주지 않는다 */}
+      {change.op === 'update' && current && current.text !== change.text ? <p className="rule-card-before">{current.text}</p> : null}
       {change.op === 'remove' ? (
-        <p className="rule-card-before">{card.currentText ?? ''}</p>
+        <p className="rule-card-before">{current?.text ?? ''}</p>
       ) : (
         <p className="rule-card-text">{change.text}</p>
       )}

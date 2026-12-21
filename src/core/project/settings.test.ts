@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ProjectConfig, ProjectSettingsPatch, createDefaultProjectConfig } from '@shared/schema/project'
+import { ProjectConfig, ProjectSettingsPatch, createDefaultProjectConfig, type StyleRule } from '@shared/schema/project'
 import { fromProjectForm, splitList, toProjectForm } from './form'
 import {
   applySettingsPatch,
@@ -33,6 +33,27 @@ describe('번역 설정 기본값', () => {
   it('모르는 사고 수준은 거부한다', () => {
     const result = ProjectConfig.safeParse({ schemaVersion: 1, name: 'p', sourceLanguage: 'ko', translate: { effort: 'huge' } })
     expect(result.success).toBe(false)
+  })
+})
+
+describe('스타일 규칙의 적용 언어', () => {
+  it('language 가 없는 옛 규칙은 모든 언어로 읽는다', () => {
+    const parsed = ProjectConfig.parse({
+      schemaVersion: 1,
+      name: 'p',
+      sourceLanguage: 'ko',
+      styleRules: [{ id: 'r1', text: '반말', createdAt: '2026-10-22' }]
+    })
+    expect(parsed.styleRules).toEqual([{ id: 'r1', text: '반말', language: null, createdAt: '2026-10-22' }])
+  })
+
+  it('프로젝트 화면에서 언어만 바꿔도 저장할 변경이고, 대상에서 뺀 언어의 규칙은 저장을 막지 않는다', () => {
+    const rule: StyleRule = { id: 'r1', text: '반말', language: null, createdAt: '' }
+    const before = { ...base, styleRules: [rule] }
+    const form = { ...toProjectForm(before), styleRules: [{ ...rule, language: 'fr' }] }
+    const { config, problems } = fromProjectForm(form, before, ko)
+    expect(problems).toEqual([])
+    expect(buildSettingsPatch(before, config)).toEqual({ styleRules: [{ ...rule, language: 'fr' }] })
   })
 })
 
@@ -117,7 +138,7 @@ describe('validateProjectSettings', () => {
   })
 
   it('스타일 규칙', () => {
-    const rule = { id: 'r1', text: '반말', createdAt: '2026-10-22' }
+    const rule = { id: 'r1', text: '반말', language: null, createdAt: '2026-10-22' }
     expect(fields({ ...base, styleRules: [{ ...rule, text: ' ' }] })).toEqual(['styleRules'])
     expect(fields({ ...base, styleRules: [rule, { ...rule, text: '존댓말' }] })).toEqual(['styleRules'])
   })
@@ -140,7 +161,8 @@ describe('isLanguageTag', () => {
 describe('nextStyleRuleId', () => {
   it('r + 가장 큰 번호 + 1', () => {
     expect(nextStyleRuleId([])).toBe('r1')
-    expect(nextStyleRuleId([{ id: 'r2', text: 'a', createdAt: '' }, { id: 'custom', text: 'b', createdAt: '' }, { id: 'r10', text: 'c', createdAt: '' }])).toBe('r11')
+    const rule = (id: string): StyleRule => ({ id, text: id, language: null, createdAt: '' })
+    expect(nextStyleRuleId([rule('r2'), rule('custom'), rule('r10')])).toBe('r11')
   })
 })
 

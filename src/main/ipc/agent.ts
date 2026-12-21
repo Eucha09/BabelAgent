@@ -79,8 +79,8 @@ export function registerAgentIpc(): void {
               const payload: ChatToolCall = { requestId: input.requestId, ...call }
               send(sender, IPC_EVENT.agentChatTool, payload)
             },
-            onRuleProposal: (change, currentText) => {
-              const payload: ChatRuleProposal = { requestId: input.requestId, proposalId: randomUUID(), change, currentText }
+            onRuleProposal: (change, current) => {
+              const payload: ChatRuleProposal = { requestId: input.requestId, proposalId: randomUUID(), change, current }
               send(sender, IPC_EVENT.agentChatRule, payload)
             },
             onDataWritten: (file) => {

@@ -184,6 +184,7 @@ const PANEL_SYSTEM_PROMPT = [
   'Do not guess project data you can look up. Answer in the language the user writes in.',
   'Translation batches run in separate sessions and do not see this conversation.',
   'When the user gives a lasting instruction for future translations (for example "from now on ..." or "always ..."), call update_project_rules to propose it as a style rule.',
+  'A style rule applies to every target language unless you set its language. Set it when the instruction concerns only one target language; for several but not all of them, propose one rule per language.',
   'Check the existing rules and their ids with get_project_context first, and update or remove a rule instead of adding one that conflicts with it.',
   'A proposed rule is saved only after the user presses Save on the card in this panel. Tell the user that, and say that unsaved instructions will not reach translation batches.',
   'When the user asks to add glossary terms, call propose_glossary_terms with a suggested translation for each target language. The terms stay pending until the user approves them on the Glossary screen.'

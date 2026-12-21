@@ -2,19 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   buildLanguageOptions,
   customLanguageCode,
-  englishLanguageName,
   filterLanguageOptions,
   koreanLanguageName,
   type LanguageOption
 } from '@core/project/languages'
 import { isLanguageTag } from '@core/project/settings'
-import type { UiLanguage } from '@shared/i18n'
 import { useI18n } from '../i18n'
-
-/** 언어 이름은 화면 언어로 보여 준다. 찾기는 두 이름 모두로 된다 */
-function nameIn(code: string, language: UiLanguage): string {
-  return language === 'ko' ? koreanLanguageName(code) : englishLanguageName(code)
-}
+import { languageName } from '../state/labels'
 
 /** 고를 수 있는 언어 목록. 한 번만 만든다. */
 const OPTIONS: readonly LanguageOption[] = buildLanguageOptions()
@@ -125,7 +119,7 @@ function LanguageMenu({ boundaryRef, exclude, onPick, onClose }: MenuProps): Rea
             <code>{item.code}</code>
             <span>
               {item.custom
-                ? `${t.languagePicker.custom}${nameIn(item.code, language) ? ` · ${nameIn(item.code, language)}` : ''}`
+                ? `${t.languagePicker.custom}${languageName(item.code, language) ? ` · ${languageName(item.code, language)}` : ''}`
                 : language === 'ko'
                   ? item.name
                   : item.englishName}
@@ -141,7 +135,7 @@ function LanguageMenu({ boundaryRef, exclude, onPick, onClose }: MenuProps): Rea
 /** 코드와 화면 언어의 이름. 잘못된 코드는 오류 색 */
 function LanguageLabel({ code }: { code: string }): React.JSX.Element {
   const { language } = useI18n()
-  const name = nameIn(code, language)
+  const name = languageName(code, language)
   return (
     <>
       <code>{code}</code>

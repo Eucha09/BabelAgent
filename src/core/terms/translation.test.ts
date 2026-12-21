@@ -70,8 +70,8 @@ describe('프롬프트', () => {
       ...config,
       game: { ...config.game, toneGuide: '담담하게' },
       styleRules: [
-        { id: 'r2', text: '영어 고유명사는 Title Case', createdAt: '2026-11-02' },
-        { id: 'r1', text: 'NPC 대사는 반말', createdAt: '2026-11-01' }
+        { id: 'r2', text: '영어 고유명사는 Title Case', language: null, createdAt: '2026-11-02' },
+        { id: 'r1', text: 'NPC 대사는 반말', language: null, createdAt: '2026-11-01' }
       ]
     }
     const prompt = buildTermTranslateSystemPrompt(styled)
@@ -80,6 +80,17 @@ describe('프롬프트', () => {
     expect(prompt.indexOf('NPC 대사는 반말')).toBeLessThan(prompt.indexOf('영어 고유명사는 Title Case'))
     expect(prompt).toContain(TERM_STYLE_LINE)
     expect(buildTermTranslateSystemPrompt(config)).toContain('# Style rules\n(not provided)')
+  })
+
+  it('언어별 스타일 규칙은 대상 언어 것만 언어 소제목 아래에 넣는다', () => {
+    const rule = (id: string, text: string, language: string | null) => ({ id, text, language, createdAt: '' })
+    const prompt = buildTermTranslateSystemPrompt({
+      ...config,
+      targetLanguages: ['en', 'ja'],
+      styleRules: [rule('r1', 'Title Case', 'en'), rule('r2', 'カタカナ', 'ja'), rule('r3', 'Majuscules', 'fr')]
+    })
+    expect(prompt).toMatch(/## en \(English\) only[^\n]*\n- Title Case\n\n## ja \(Japanese\) only[^\n]*\n- カタカナ/)
+    expect(prompt).not.toContain('Majuscules')
   })
 
   it('가변 부분은 쓰는 언어와 용어마다 채울 언어·참고 번역·예문을 담는다', () => {

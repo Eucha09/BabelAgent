@@ -99,7 +99,7 @@ export function buildTermEntrySystemPrompt(config: ProjectConfig): string {
     '',
     section('Tone guide', config.game.toneGuide),
     '',
-    styleRulesSection(config)
+    styleRulesSection(config, config.targetLanguages)
   ].join('\n')
 }
 

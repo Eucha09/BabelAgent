@@ -91,7 +91,8 @@ export function isLanguageTag(code: string): boolean {
   }
 }
 
-function sameLanguage(a: string, b: string): boolean {
+/** 같은 언어 코드인지. BCP 47 태그는 대소문자를 가리지 않는다. */
+export function sameLanguage(a: string, b: string): boolean {
   return a.toLowerCase() === b.toLowerCase()
 }
 

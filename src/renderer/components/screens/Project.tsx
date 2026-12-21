@@ -3,6 +3,7 @@ import { fromProjectForm, toProjectForm, type ProjectForm } from '@core/project/
 import { MIN_SUGGESTED_MAX_LEN } from '@core/context/submission'
 import { defaultColumnName } from '@core/export/locales'
 import { findTranslateTargets } from '@core/terms/translation'
+import { isUnusedRule } from '@core/project/rules'
 import {
   buildSettingsPatch,
   isLanguageTag,
@@ -12,10 +13,11 @@ import {
   type SettingsProblem
 } from '@core/project/settings'
 import { TranslateEffort, TranslateModel } from '@shared/schema/jobs'
-import { MAX_CONCURRENCY, type OpenProject, type ProjectConfig, type ProjectSettingsPatch } from '@shared/schema/project'
+import { MAX_CONCURRENCY, type OpenProject, type ProjectConfig, type ProjectSettingsPatch, type StyleRule } from '@shared/schema/project'
 import type { IpcError, IpcResult } from '@shared/types'
 import type { Messages } from '@shared/i18n'
-import { useT } from '../../i18n'
+import { useI18n } from '../../i18n'
+import { ruleLanguageLabel } from '../../state/labels'
 import { EFFORT_VALUES, MODEL_VALUES } from '../../state/translate-options'
 import { LanguageMultiSelect, LanguageSelect } from '../LanguagePicker'
 
@@ -62,7 +64,7 @@ function FieldError({ problems, field }: { problems: readonly SettingsProblem[];
  * 저장할 때는 화면을 연 시점과 달라진 묶음만 보내므로, 그 사이 앱 밖에서 고친 다른 묶음은 지워지지 않는다.
  */
 export function Project({ project, onSave, onDirtyChange, onMessage }: Props): React.JSX.Element {
-  const t = useT()
+  const { language: uiLanguage, t } = useI18n()
   const { config } = project
   /** 화면을 연(또는 마지막으로 저장한) 시점의 설정. 바뀐 묶음을 가리는 기준이다. */
   const [base, setBase] = useState<ProjectConfig>(config)
@@ -126,6 +128,14 @@ export function Project({ project, onSave, onDirtyChange, onMessage }: Props): R
 
   const targetCodes = form.targetLanguages
   const removedTargets = base.targetLanguages.filter((code) => !targetCodes.includes(code))
+  const unusedRuleLanguages = [
+    ...new Set(form.styleRules.flatMap((rule) => (rule.language !== null && isUnusedRule(rule, targetCodes) ? [rule.language] : [])))
+  ]
+  const updateRule = (index: number, patch: Partial<Pick<StyleRule, 'text' | 'language'>>): void =>
+    update(
+      'styleRules',
+      form.styleRules.map((item, at) => (at === index ? { ...item, ...patch } : item))
+    )
   // 내보내기 카드는 원문 + 대상 언어마다 한 줄
   const exportLanguages = [...new Set([form.sourceLanguage.trim(), ...targetCodes])].filter((code) => isLanguageTag(code))
 
@@ -249,16 +259,32 @@ export function Project({ project, onSave, onDirtyChange, onMessage }: Props): R
           {form.styleRules.map((rule, index) => (
             <li key={rule.id} className="style-rule">
               <span className="style-rule-index mono">{index + 1}</span>
+              <select
+                value={rule.language ?? ''}
+                title={t.ruleLanguage.label}
+                aria-label={t.ruleLanguage.label}
+                onChange={(event) => updateRule(index, { language: event.target.value === '' ? null : event.target.value })}
+              >
+                <option value="">{t.ruleLanguage.all}</option>
+                {targetCodes.map((code) => (
+                  <option key={code} value={code}>
+                    {ruleLanguageLabel(code, uiLanguage, t)}
+                  </option>
+                ))}
+                {/* 대상에서 뺀 언어의 규칙도 지우지 않고 그대로 보여 준다 */}
+                {rule.language !== null && !targetCodes.includes(rule.language) ? (
+                  <option value={rule.language}>
+                    {isUnusedRule(rule, targetCodes)
+                      ? t.ruleLanguage.notTarget(ruleLanguageLabel(rule.language, uiLanguage, t))
+                      : ruleLanguageLabel(rule.language, uiLanguage, t)}
+                  </option>
+                ) : null}
+              </select>
               <textarea
                 rows={1}
                 value={rule.text}
                 placeholder={t.projectScreen.rulePlaceholder}
-                onChange={(event) =>
-                  update(
-                    'styleRules',
-                    form.styleRules.map((item, at) => (at === index ? { ...item, text: event.target.value } : item))
-                  )
-                }
+                onChange={(event) => updateRule(index, { text: event.target.value })}
               />
               <button
                 type="button"
@@ -277,12 +303,17 @@ export function Project({ project, onSave, onDirtyChange, onMessage }: Props): R
           ))}
         </ol>
         <FieldError problems={problems} field="styleRules" />
+        {unusedRuleLanguages.length > 0 ? (
+          <p className="hint" style={{ marginBottom: 'var(--space-2)' }}>
+            {t.ruleLanguage.unused(unusedRuleLanguages.join(', '))}
+          </p>
+        ) : null}
         <button
           type="button"
           onClick={() =>
             update('styleRules', [
               ...form.styleRules,
-              { id: nextStyleRuleId(form.styleRules), text: '', createdAt: new Date().toISOString() }
+              { id: nextStyleRuleId(form.styleRules), text: '', language: null, createdAt: new Date().toISOString() }
             ])
           }
         >

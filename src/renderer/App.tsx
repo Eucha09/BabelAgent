@@ -112,10 +112,10 @@ export function App(): React.JSX.Element {
       setTurns((prev) => [...prev, { id: `${requestId}-tool-${toolCount}`, role: 'tool', text: `${name} → ${summary}`, ok }])
     })
     // 에이전트가 낸 스타일 규칙 제안. 사용자가 카드에서 [저장]을 눌러야 저장된다.
-    const offRule = api.agent.onRule(({ requestId, proposalId, change, currentText }) => {
+    const offRule = api.agent.onRule(({ requestId, proposalId, change, current }) => {
       setTurns((prev) => [
         ...prev,
-        { id: `${requestId}-rule-${proposalId}`, role: 'rule', text: '', rule: { change, currentText, state: 'pending' } }
+        { id: `${requestId}-rule-${proposalId}`, role: 'rule', text: '', rule: { change, current, state: 'pending' } }
       ])
     })
     return () => {

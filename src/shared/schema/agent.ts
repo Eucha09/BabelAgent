@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { StyleRuleChange } from './project'
+import type { StyleRule, StyleRuleChange } from './project'
 
 /**
  * 에이전트 오류 분류. 사용자가 원인을 알 수 있어야 하므로 종류를 좁게 나눈다.
@@ -59,8 +59,8 @@ export type ChatRuleProposal = {
   requestId: string
   proposalId: string
   change: StyleRuleChange
-  /** 수정·삭제할 규칙의 지금 글. 추가면 null */
-  currentText: string | null
+  /** 수정·삭제할 규칙의 지금 글과 적용 언어. 추가면 null */
+  current: Pick<StyleRule, 'text' | 'language'> | null
 }
 
 export type AgentChatDelta = { requestId: string; text: string }

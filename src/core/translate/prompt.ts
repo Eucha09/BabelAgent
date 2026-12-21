@@ -1,5 +1,6 @@
-import type { ProjectConfig } from '@shared/schema/project'
+import type { ProjectConfig, StyleRule } from '@shared/schema/project'
 import type { MasterRow } from '@shared/schema/strings'
+import { sameLanguage } from '../project/settings'
 import type { GlossaryTerm } from './glossary'
 
 /** 제출 도구 이름. MCP 서버에 붙일 때와 프롬프트에서 같은 값을 쓴다. */
@@ -33,14 +34,22 @@ export function gameSection(config: ProjectConfig): string {
 
 /**
  * 스타일 규칙 절. 추가 순서가 아니라 id 순으로 넣는다 — 같은 규칙이면 문자 하나까지 같아야 캐시가 걸린다.
+ * 모든 언어 규칙과 languages 에 맞는 언어별 규칙만 넣는다. 다른 언어의 규칙은 넣지 않는다.
+ * 언어별 규칙이 있을 때만 언어마다 소제목으로 나누고, 모든 언어 규칙과 부딪치면 언어별 규칙을 따르게 한다.
  * 문장 번역과 용어 번역·[용어 추가]·[선택 재번역]이 같이 쓴다.
  */
-export function styleRulesSection(config: ProjectConfig): string {
-  const rules = [...config.styleRules]
-    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-    .map((rule) => `- ${rule.text}`)
-    .join('\n')
-  return section('Style rules', rules)
+export function styleRulesSection(config: ProjectConfig, languages: readonly string[]): string {
+  const sorted = [...config.styleRules].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  const list = (rules: readonly StyleRule[]): string => rules.map((rule) => `- ${rule.text}`).join('\n')
+
+  const common = list(sorted.filter((rule) => rule.language === null))
+  const perLanguage = languages.flatMap((language) => {
+    const own = sorted.filter((rule) => rule.language !== null && sameLanguage(rule.language, language))
+    if (own.length === 0) return []
+    return [`## ${languageLabel(language)} only (these win over the rules for all languages)\n${list(own)}`]
+  })
+  if (perLanguage.length === 0) return section('Style rules', common)
+  return section('Style rules', [...(common === '' ? [] : [`## All languages\n${common}`]), ...perLanguage].join('\n\n'))
 }
 
 /**
@@ -71,7 +80,7 @@ export function buildSystemPrompt(config: ProjectConfig, language: string): stri
     '',
     section('Tone guide', config.game.toneGuide),
     '',
-    styleRulesSection(config)
+    styleRulesSection(config, [language])
   ].join('\n')
 }
 

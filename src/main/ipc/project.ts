@@ -126,7 +126,8 @@ export function registerProjectIpc(): void {
     if (!parsed.success) return fail('invalid-input', msg().errors.invalidRequest, parsed.error.message)
     if (!current) return fail('not-a-project', msg().errors.notAProject)
 
-    const applied = applyStyleRuleChange(current.config.styleRules, parsed.data.change, new Date().toISOString(), msg())
+    const { styleRules, targetLanguages } = current.config
+    const applied = applyStyleRuleChange(styleRules, parsed.data.change, targetLanguages, new Date().toISOString(), msg())
     if (!applied.ok) return fail('invalid-input', applied.problem.message)
     const next = { ...current.config, styleRules: applied.rules }
     const problems = validateProjectSettings(next, msg())

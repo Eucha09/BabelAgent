@@ -2,11 +2,12 @@ import type * as AgentSdk from '@anthropic-ai/claude-agent-sdk'
 import type { AnyZodRawShape, InferShape } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod'
 import { termKey } from '@core/glossary/entries'
-import { applyStyleRuleChange } from '@core/project/rules'
+import { ALL_LANGUAGES, applyStyleRuleChange, toStyleRuleChange } from '@core/project/rules'
 import type { SubmitVerdict } from '@core/submit'
 import { checkTerms, TERMS_INPUT_SHAPE } from '@core/terms/submission'
 import { filterTermsForTexts } from '@core/translate/glossary'
-import type { OpenProject, StyleRuleChange } from '@shared/schema/project'
+import type { ChatRuleProposal } from '@shared/schema/agent'
+import type { OpenProject } from '@shared/schema/project'
 import {
   appendGlossaryCandidates,
   GLOSSARY_FILE,
@@ -114,7 +115,7 @@ export type PanelHooks = {
   /** 부를 때마다 패널에 도구 줄을 남긴다 */
   onCall: (call: PanelToolCall) => void
   /** 스타일 규칙 제안. 저장하지 않고 패널에 확인 카드를 띄운다 */
-  onRuleProposal: (change: StyleRuleChange, currentText: string | null) => void
+  onRuleProposal: (change: ChatRuleProposal['change'], current: ChatRuleProposal['current']) => void
   /** 도구가 프로젝트 파일을 썼다(용어 후보). 그 파일을 보는 화면이 다시 읽는다 */
   onDataWritten: (file: string) => void
 }
@@ -138,7 +139,7 @@ export function createPanelServer(
 
   const projectContext = sdk.tool(
     'get_project_context',
-    'Project settings: source and target languages, game intro, tone guide, style rules with ids, and string count.',
+    'Project settings: source and target languages, game intro, tone guide, style rules with their ids and the language each applies to, and string count.',
     {},
     async () => {
       const project = getProject()
@@ -152,7 +153,7 @@ export function createPanelServer(
         sourceLanguage: config.sourceLanguage,
         targetLanguages: config.targetLanguages,
         game: config.game,
-        styleRules: config.styleRules.map((rule) => ({ id: rule.id, text: rule.text })),
+        styleRules: config.styleRules.map((rule) => ({ id: rule.id, language: rule.language ?? ALL_LANGUAGES, text: rule.text })),
         stringCount: count
       })
     }
@@ -219,36 +220,40 @@ export function createPanelServer(
 
   const updateRules = sdk.tool(
     'update_project_rules',
-    'Propose adding, updating, or removing one style rule that applies to every future translation batch. The user must confirm it in the panel before it is saved. Get rule ids from get_project_context.',
+    'Propose adding, updating, or removing one style rule for future translation batches, either for every target language or for one of them. The user must confirm it in the panel before it is saved. Get rule ids from get_project_context.',
     {
       op: z.enum(['add', 'update', 'remove']),
       id: z.string().optional().describe('Rule id for update and remove'),
-      text: z.string().optional().describe('Rule text for add and update, written as a short instruction')
+      text: z
+        .string()
+        .optional()
+        .describe('Rule text for add and update, written as a short instruction. For update, omit it to keep the current text'),
+      language: z
+        .string()
+        .optional()
+        .describe(
+          `Target language code the rule applies to, or "${ALL_LANGUAGES}" for every target language. Omitted: "${ALL_LANGUAGES}" for add, unchanged for update`
+        )
     },
-    async ({ op, id, text }) => {
+    async ({ op, id, text, language }) => {
       const project = getProject()
       if (!project) return closed('update_project_rules')
-      const change: StyleRuleChange | null =
-        op === 'add'
-          ? { op, text: text ?? '' }
-          : id === undefined
-            ? null
-            : op === 'update'
-              ? { op, id, text: text ?? '' }
-              : { op, id }
+      const { styleRules, targetLanguages } = project.config
+      const change = toStyleRuleChange({ op, id, text, language }, styleRules, targetLanguages)
       if (!change) {
         onCall({ name: 'update_project_rules', summary: msg().panelTools.noId, ok: false })
         return reply({ ok: false, code: 'missing-id' }, true)
       }
       // 저장은 하지 않고, 지금 규칙에 적용해 봐서 문제가 있으면 바로 알린다
-      const tried = applyStyleRuleChange(project.config.styleRules, change, new Date().toISOString(), msg())
+      const tried = applyStyleRuleChange(styleRules, change, targetLanguages, new Date().toISOString(), msg())
       if (!tried.ok) {
-        onCall({ name: 'update_project_rules', summary: tried.problem.message, ok: false })
-        return reply({ ok: false, code: tried.problem.code }, true)
+        const { code, message } = tried.problem
+        onCall({ name: 'update_project_rules', summary: message, ok: false })
+        return reply({ ok: false, code, ...(code === 'unknown-language' ? { targetLanguages } : {}) }, true)
       }
-      const current = change.op === 'add' ? null : (project.config.styleRules.find((rule) => rule.id === change.id)?.text ?? null)
+      const rule = change.op === 'add' ? undefined : styleRules.find((item) => item.id === change.id)
       onCall({ name: 'update_project_rules', summary: msg().panelTools.ruleProposed[change.op], ok: true })
-      hooks.onRuleProposal(change, current)
+      hooks.onRuleProposal(change, rule ? { text: rule.text, language: rule.language } : null)
       return reply({ ok: true, status: 'awaiting_user_confirmation' })
     }
   )

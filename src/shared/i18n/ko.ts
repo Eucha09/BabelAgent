@@ -483,6 +483,14 @@ export const ko = {
     nothing: '고른 언어에 빈 칸이 없습니다'
   },
 
+  /** 스타일 규칙의 적용 언어(프로젝트 화면·에이전트 패널의 규칙 카드) */
+  ruleLanguage: {
+    label: '적용 언어',
+    all: '모든 언어',
+    notTarget: (language: string) => `${language} (대상 아님)`,
+    unused: (languages: string) => `대상 언어가 아닌 언어의 규칙은 쓰이지 않습니다: ${languages}`
+  },
+
   agentPanel: {
     ruleTitle: {
       add: '스타일 규칙 추가 제안',
@@ -1295,6 +1303,7 @@ export const ko = {
     tooLong: (max: number) => `규칙은 ${max}자 이내로 적어 주세요.`,
     duplicate: (id: string) => `같은 규칙이 이미 있습니다(${id}).`,
     unknownId: (id: string) => `규칙 ${id} 이 없습니다.`,
+    unknownLanguage: (code: string) => `이 프로젝트의 대상 언어가 아닙니다: ${code}`,
     unchanged: '바뀐 내용이 없습니다.'
   },
 

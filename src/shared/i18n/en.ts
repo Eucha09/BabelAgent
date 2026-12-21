@@ -463,6 +463,13 @@ export const en: Messages = {
     nothing: 'No empty cells in the chosen languages'
   },
 
+  ruleLanguage: {
+    label: 'Applies to',
+    all: 'All languages',
+    notTarget: (language) => `${language} (not a target)`,
+    unused: (languages) => `Rules for languages that aren't targets are not used: ${languages}`
+  },
+
   agentPanel: {
     ruleTitle: {
       add: 'Proposed new style rule',
@@ -1252,6 +1259,7 @@ export const en: Messages = {
     tooLong: (max) => `Keep rules within ${max} characters.`,
     duplicate: (id) => `The same rule already exists (${id}).`,
     unknownId: (id) => `Rule ${id} doesn't exist.`,
+    unknownLanguage: (code) => `Not a target language of this project: ${code}`,
     unchanged: 'Nothing changed.'
   },
 

@@ -55,11 +55,33 @@ describe('buildSystemPrompt', () => {
 
   it('스타일 규칙은 추가 순서가 아니라 id 순', () => {
     const rules = [
-      { id: 'r2', text: '둘째 규칙', createdAt: '2026-10-20' },
-      { id: 'r1', text: '첫째 규칙', createdAt: '2026-10-21' }
+      { id: 'r2', text: '둘째 규칙', language: null, createdAt: '2026-10-20' },
+      { id: 'r1', text: '첫째 규칙', language: null, createdAt: '2026-10-21' }
     ]
     const prompt = buildSystemPrompt(config({ styleRules: rules }), 'en')
     expect(prompt.indexOf('첫째 규칙')).toBeLessThan(prompt.indexOf('둘째 규칙'))
+  })
+
+  it('모든 언어 규칙과 그 언어의 규칙만 넣는다. 언어별 규칙이 앞선다고 밝힌다', () => {
+    const rule = (id: string, text: string, language: string | null) => ({ id, text, language, createdAt: '' })
+    const styleRules = [rule('r3', 'Title Case', 'en'), rule('r2', '공통', null), rule('r1', '敬語', 'ja')]
+    const english = buildSystemPrompt(config({ styleRules }), 'en')
+    expect(english).toContain(
+      '# Style rules\n## All languages\n- 공통\n\n## en (English) only (these win over the rules for all languages)\n- Title Case'
+    )
+    expect(english).not.toContain('敬語')
+    // 그 언어의 규칙이 없으면 소제목 없이 지금까지와 같은 목록
+    expect(buildSystemPrompt(config({ styleRules }), 'fr')).toMatch(/# Style rules\n- 공통$/)
+  })
+
+  it('다른 언어의 규칙을 고쳐도 이 언어의 고정 부분은 그대로다(프롬프트 캐싱)', () => {
+    const rules = (text: string) => [
+      { id: 'r1', text: '공통', language: null, createdAt: '' },
+      { id: 'r2', text, language: 'ja', createdAt: '' }
+    ]
+    expect(buildSystemPrompt(config({ styleRules: rules('敬語') }), 'en')).toBe(
+      buildSystemPrompt(config({ styleRules: rules('常体') }), 'en')
+    )
   })
 
   it('게임 소개와 톤 가이드를 넣고, 비어 있으면 표시한다', () => {

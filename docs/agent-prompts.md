@@ -46,7 +46,7 @@ query({
 1. 역할과 출력 규약 — 상수 문자열. `note`를 쓸 언어(`sourceLanguage`)도 여기서 지시한다
 2. 게임 소개 (`game.intro`)
 3. 톤 가이드 (`game.toneGuide`)
-4. 스타일 규칙 (`styleRules`, `id` 순 정렬)
+4. 스타일 규칙 (`styleRules`, `id` 순 정렬) — 모든 언어 규칙과 이번 대상 언어의 규칙만 넣는다(`styleRulesSection`). 언어별 규칙이 있으면 `## All languages`, `## en (English) only` 소제목으로 나누고, 부딪치면 언어별 규칙이 앞선다고 밝힌다. 다른 언어의 규칙을 고쳐도 이 언어의 고정 부분은 그대로다
 5. 언어 지시 — `sourceLanguage` → 대상 언어
 6. ── 여기까지 고정 ──
 7. 이번 배치에 등장하는 용어집 항목만 — 승인된 용어를 QA 의 용어 탐지(`findTermsInSource`)와 같은 방식으로 문자열마다 찾아 합친다. 배치를 시작할 때 넣은 용어를 작업 로그에 남긴다(`배치 3 시작 (30행) · 용어 4개: …`, 상세에 확정 번역과 strict)
@@ -133,7 +133,7 @@ const SubmittedTranslation = z.object({
 
 - 대상: 고른 언어의 **빈 번역 칸**. "빈 칸 전체" 또는 그리드에서 고른 용어. 승인 대기 용어와 승인된 용어를 모두 본다. 이미 있는 번역은 덮지 않는다 — 덮어쓰기는 [선택 재번역]. 화면은 언어마다 빈 칸 수를 보이고, 언어를 따로 고르지 않으면 빈 칸이 있는 언어를 모두 고른 것으로 본다.
 - 배치: 용어 20개(`TERMS_PER_BATCH`), 용어집 순서. 배치를 돌릴 때 용어집을 다시 읽어 그 사이 채워진 언어·지워진 용어는 뺀다(`src/main/jobs/term-translate-job.ts`).
-- 고정 부분(`buildTermTranslateSystemPrompt`, `src/core/terms/translation.ts`): 역할, 용어마다 translate_to 의 언어로 옮길 것, 예문으로 뜻을 잡고 예문의 기존 번역(특히 승인된 것)이 일관되면 따를 것, 다른 언어의 용어집 번역과 같은 뜻·같은 방식(음역/번역)을 지킬 것, 사용 지침을 따를 것, 문장이 아니라 용어만, reason(선택)은 원문 언어, 출력 규약, 게임 소개·톤 가이드·스타일 규칙(id 순, 문장 번역과 같은 `styleRulesSection`). 규칙 목록은 문장 번역과 같아서 반말·존댓말처럼 문장에만 맞는 규칙도 섞여 있으므로, 대문자 표기·음역·문자 체계처럼 **용어 표기에 해당하는 규칙만** 따르라고 한다(`TERM_STYLE_LINE`, 사용자 요청 2026-11-02). 대상 언어는 넣지 않는다(캐시).
+- 고정 부분(`buildTermTranslateSystemPrompt`, `src/core/terms/translation.ts`): 역할, 용어마다 translate_to 의 언어로 옮길 것, 예문으로 뜻을 잡고 예문의 기존 번역(특히 승인된 것)이 일관되면 따를 것, 다른 언어의 용어집 번역과 같은 뜻·같은 방식(음역/번역)을 지킬 것, 사용 지침을 따를 것, 문장이 아니라 용어만, reason(선택)은 원문 언어, 출력 규약, 게임 소개·톤 가이드·스타일 규칙(id 순, 문장 번역과 같은 `styleRulesSection`. 언어별 규칙은 프로젝트의 대상 언어마다 소제목 아래에). 규칙 목록은 문장 번역과 같아서 반말·존댓말처럼 문장에만 맞는 규칙도 섞여 있으므로, 대문자 표기·음역·문자 체계처럼 **용어 표기에 해당하는 규칙만** 따르라고 한다(`TERM_STYLE_LINE`, 사용자 요청 2026-11-02). 언어별 규칙의 소제목 말고는 대상 언어를 넣지 않는다(캐시).
 - 가변 부분(`buildTermTranslateBatchPrompt`): 이번 배치에서 쓰는 언어(코드와 이름), 용어마다 term·pos·note·translate_to(채울 언어)·known_translations(다른 언어의 용어집 번역)·예문. 예문은 [용어 추가]와 같은 방식(`pickTermExamples`)으로 용어마다 3행(`EXAMPLES_PER_TERM`), 원문에 없으면 그 사실을 밝힌다.
 - 출력: `submit_term_translations` 도구 `{ terms: { term, translations: { language, text }[], reason?, confidence }[] }`. 판정(`judgeTermTranslations`): 배치 용어를 빠짐없이 한 번씩(대소문자 무시), 채울 언어마다 빈 번역이 아닐 것. 채울 언어가 아닌 번역은 조용히 버린다. 첫 제출의 문제는 돌려주고, 마지막 제출은 문제없는 용어만 받는다(하나도 없으면 거부). 버린 용어는 칸이 빈 채로 남아 다시 돌리면 그 칸만 채운다.
 - 기록(`fillTermTranslations`): 다시 읽기 → **아직 빈 칸만** 채우기 → 원자적 쓰기. 그 사이 사람이 채운 칸은 덮지 않는다. 승인된 용어에 채운 언어는 `pending_languages`에 넣는다 — 그 언어의 번역은 [선택 승인] 전까지 번역 프롬프트와 QA 에 쓰이지 않고, 다른 언어의 확정 번역은 계속 쓰인다(사용자 결정, 2026-11-02). 승인 대기 용어는 용어 전체 승인으로 함께 확정되므로 표시하지 않는다.
@@ -190,5 +190,6 @@ const SubmittedTranslation = z.object({
 - 유일하게 `resume`으로 이어지는 세션. 사용자가 프로젝트를 닫으면 세션 ID를 버린다.
 - 사용자가 "앞으로 ~하게 해줘"라고 지시하면 에이전트는 `update_project_rules`(추가·수정·삭제 하나)를 호출한다. 도구는 저장하지 않는다 — 지금 규칙에 적용해 보고 문제가 없으면 패널 입력창 위에 확인 카드를 띄운다. 사용자가 [저장]을 눌러야 `project:rules:apply`로 `styleRules`에 들어간다(사용자 결정, 2026-10-22). 저장되지 않은 지시는 다음 배치에 반영되지 않는다 — 시스템 프롬프트가 에이전트에게 그 사실을 사용자에게 알리게 한다.
 - 규칙을 고치거나 지울 때 에이전트는 `get_project_context`로 규칙 id 를 먼저 본다. 충돌하는 규칙을 새로 더하지 말고 기존 규칙을 고치라고 지시한다.
+- `update_project_rules`의 `language`는 대상 언어 코드 하나 또는 `all`이다. 빼면 추가는 모든 언어, 수정은 지금 적용 언어 그대로다. 대상 언어가 아니면 `unknown-language`와 대상 언어 목록을 돌려준다. 여러 언어(전부는 아닌)에 맞는 지시는 언어마다 규칙 하나씩 제안하게 한다. 카드는 적용 언어를 보여 주고, 언어를 바꾸는 제안이면 "모든 언어 → ja 일본어"처럼 앞뒤를 함께 보여 준다.
 - 패널 세션의 도구: 읽기 `get_project_context`(규칙 id 포함), `get_strings_batch`, `get_glossary_terms`, 쓰기 요청 `update_project_rules`, `propose_glossary_terms`(대상 언어별 번역 포함, pending 으로 붙음). 부를 때마다 패널에 도구 줄이 남는다.
 - 실측(2026-10-22): "앞으로 NPC 대사는 반말로 번역해 줘" → `get_project_context` → `update_project_rules`(add) → 카드 [저장] → r2 저장, 약 11초. "영어 부분은 빼 줘" → 같은 r2 를 고치는 update 카드. "수호자를 용어집 후보로" → `propose_glossary_terms` 1개(Guardian / 守護者) pending.

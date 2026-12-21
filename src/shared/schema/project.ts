@@ -12,6 +12,8 @@ export type TranslationStatus = z.infer<typeof TranslationStatus>
 export const StyleRule = z.object({
   id: z.string().min(1),
   text: z.string().min(1),
+  /** 규칙을 적용할 대상 언어. null 이면 모든 언어 — 이 항목이 없던 옛 파일의 규칙도 그렇게 읽는다. */
+  language: z.string().min(1).nullable().default(null),
   createdAt: z.string()
 })
 export type StyleRule = z.infer<typeof StyleRule>
@@ -146,10 +148,11 @@ export type ProjectSettingsPatch = z.infer<typeof ProjectSettingsPatch>
 /**
  * 스타일 규칙 하나를 바꾸는 요청. 에이전트 패널이 제안하고, 사용자가 패널 카드에서 [저장]을 눌러야 적용된다.
  * 규칙 id 는 코드가 붙이며 한 번 붙인 id 는 바꾸지 않는다(프롬프트가 id 순으로 넣는다).
+ * language 는 바꾼 뒤의 적용 언어다(null 이면 모든 언어). 글만 고칠 때도 지금 값을 담는다.
  */
 export const StyleRuleChange = z.discriminatedUnion('op', [
-  z.object({ op: z.literal('add'), text: z.string() }),
-  z.object({ op: z.literal('update'), id: z.string().min(1), text: z.string() }),
+  z.object({ op: z.literal('add'), text: z.string(), language: z.string().min(1).nullable() }),
+  z.object({ op: z.literal('update'), id: z.string().min(1), text: z.string(), language: z.string().min(1).nullable() }),
   z.object({ op: z.literal('remove'), id: z.string().min(1) })
 ])
 export type StyleRuleChange = z.infer<typeof StyleRuleChange>
